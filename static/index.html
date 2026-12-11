@@ -20,7 +20,7 @@
       gap: 14px;
       border-bottom: 3px solid #00e5ff;
       padding-bottom: 16px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
     h1 { font-size: 23px; font-weight: 800; }
     h1 span { color: #00e5ff; }
@@ -30,7 +30,7 @@
       color: #00e5ff;
       border: 2px solid #00e5ff;
       border-radius: 8px;
-      padding: 9px 14px;
+      padding: 8px 14px;
       font-weight: 700;
       font-size: 13px;
       cursor: pointer;
@@ -40,7 +40,31 @@
     button.heal:hover { background: #00f59b; color: #050917; }
     button.warn { border-color: #ff4d6d; color: #ff4d6d; }
     button.warn:hover { background: #ff4d6d; color: #ffffff; }
+    button.mini { padding: 4px 9px; font-size: 11.5px; margin-top: 8px; }
     button:hover, a.link-btn:hover { background: #00e5ff; color: #050917; }
+    .patch-bar {
+      background: #0c152e;
+      border: 2px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .patch-bar label { font-size: 12.5px; font-weight: 700; color: #94a3b8; }
+    .patch-bar input {
+      flex: 1;
+      min-width: 260px;
+      background: #050917;
+      color: #00f59b;
+      border: 1.5px solid #334155;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: monospace;
+      font-size: 13px;
+    }
     .branches {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
@@ -102,19 +126,26 @@
   <div class="header">
     <div>
       <h1>ChronoTrace <span>AI</span> — Deterministic Time-Travel Debugger & Causal Replay Engine</h1>
-      <p style="font-size:13px;color:#94a3b8;margin-top:4px;">SHA-256 Event-Sourced State Snapshots · Timeline Forking · Deterministic Multi-Agent Replay</p>
+      <p style="font-size:13px;color:#94a3b8;margin-top:4px;">SHA-256 Event-Sourced State Snapshots · Multi-Point Timeline Forking · Deterministic Replay</p>
     </div>
     <div class="actions">
-      <button class="heal" onclick="rewindAndHeal()">⏪ Rewind to Step 1, Patch Calibration & Fork Replay</button>
+      <button class="heal" onclick="forkAtStep('main', 1)">⏪ Rewind Step 1 & Fork Heal</button>
       <button class="warn" onclick="tamperTest()">Simulate State Tamper</button>
       <button onclick="resetAll()">Reset Run</button>
       <a class="link-btn" href="/docs" target="_blank">Swagger API ↗</a>
     </div>
   </div>
 
+  <div class="patch-bar">
+    <label for="patchInput">ACTIVE STATE PATCH (JSON):</label>
+    <input id="patchInput" type="text" value='{"sensor_profile": "calibrated-lowlight-lut"}' />
+  </div>
+
   <div class="branches" id="branches"></div>
 
   <script>
+    let forkCount = 1;
+
     function render(data) {
       const container = document.getElementById("branches");
       container.innerHTML = Object.entries(data.branches).map(([name, info]) => `
@@ -128,26 +159,34 @@
           ${info.events.map(ev => `
             <div class="step ${ev.status}">
               <div class="step-top">
-                <span>#${ev.seq} · ${ev.agent} → ${ev.action} [${ev.status}]</span>
-                <span style="font-family:monospace;color:#94a3b8;">hash:${ev.state_hash} · ${ev.latency_ms}ms</span>
+                <span>#${ev.seq} ·${ev.agent} → ${ev.action} [${ev.status}]</span>
+                <span style="font-family:monospace;color:#94a3b8;">hash:${ev.state_hash} ·${ev.latency_ms}ms</span>
               </div>
               <div class="diag">${ev.diagnostic}</div>
-              <pre>State Snapshot: ${JSON.stringify(ev.state_snapshot)}</pre>
+              <pre>State Snapshot: ${JSON.stringify(ev.state_snapshot)}</pre>${ev.seq < info.total_steps ? `<button class="mini heal" onclick="forkAtStep('${name}', ${ev.seq})">⏪ Fork & Replay From Step #${ev.seq}</button>` : ""}
             </div>
           `).join("")}
         </div>
       `).join("");
     }
 
-    async function rewindAndHeal() {
+    async function forkAtStep(sourceBranch, seq) {
+      let patchObj = {};
+      try {
+        patchObj = JSON.parse(document.getElementById("patchInput").value);
+      } catch (e) {
+        alert("Invalid JSON in State Patch input.");
+        return;
+      }
+      const branchName = `fork-step${seq}-v${forkCount++}`;
       const res = await fetch("/api/fork", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          source_branch: "main",
-          rewind_to_seq: 1,
-          new_branch: "calibrated-replay-v1",
-          state_patch: { sensor_profile: "calibrated-lowlight-lut" }
+          source_branch: sourceBranch,
+          rewind_to_seq: seq,
+          new_branch: branchName,
+          state_patch: patchObj
         })
       });
       render(await res.json());
@@ -159,6 +198,7 @@
     }
 
     async function resetAll() {
+      forkCount = 1;
       const res = await fetch("/api/reset", { method: "POST" });
       render(await res.json());
     }
