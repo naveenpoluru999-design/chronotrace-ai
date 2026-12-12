@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.0 — 2026-12-12
+- Added zero-dependency `chronotrace` CLI (`chronotrace inspect`, `chronotrace verify`, `chronotrace diff`) for offline SQLite trace inspection, integrity verification, and branch diffing.
+- Persisted `ReplayReport` metadata in a `replay_reports` SQLite table so branch lineage and replay counts survive server restarts.
+
 ## v0.3.0 — 2026-12-12
 - Added optional `HMAC-SHA256` chain signing via `CHRONOTRACE_KEY` and `ChronoTraceKernel(key=...)`.
 - Added 4-step traced RAG QA pipeline (`retrieve`, `answer`, `validate`, `format`) supporting local Ollama and deterministic offline mode (`CHRONOTRACE_LLM_MODE=fake`).

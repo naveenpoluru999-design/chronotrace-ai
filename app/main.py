@@ -15,7 +15,7 @@ from chronotrace.replay import replay
 
 store = SQLiteStore(os.getenv("CHRONOTRACE_DB", "chronotrace.db"))
 kernel = ChronoTraceKernel(store=store)
-replay_reports: dict[str, dict[str, Any]] = {}
+replay_reports: dict[str, dict[str, Any]] = store.load_replay_reports()
 
 
 def _state_with_reports() -> dict[str, Any]:
@@ -27,8 +27,17 @@ def _state_with_reports() -> dict[str, Any]:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if not os.getenv("CHRONOTRACE_DB"):
+    global store, kernel
+    env_db = os.getenv("CHRONOTRACE_DB")
+    if env_db:
+        if store.db_path != env_db:
+            store = SQLiteStore(env_db)
+            kernel = ChronoTraceKernel(store=store)
         replay_reports.clear()
+        replay_reports.update(store.load_replay_reports())
+    else:
+        replay_reports.clear()
+        store.clear_replay_reports()
         kernel.branches = {"main": []}
         store.conn.execute("DELETE FROM events")
         store.conn.commit()
@@ -37,7 +46,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ChronoTrace AI", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="ChronoTrace AI", version="0.4.0", lifespan=lifespan)
 
 
 class ForkRequest(BaseModel):
@@ -69,7 +78,9 @@ def get_diff(a: str = Query(...), b: str = Query(...)):
 def fork_timeline(req: ForkRequest):
     try:
         rep = replay(kernel, req.source_branch, req.rewind_to_seq, req.new_branch, req.state_patch)
-        replay_reports[req.new_branch] = asdict(rep)
+        rep_dict = asdict(rep)
+        replay_reports[req.new_branch] = rep_dict
+        store.save_replay_report(rep_dict)
         return _state_with_reports()
     except (ValueError, KeyError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -85,6 +96,7 @@ def simulate_tampering():
 @app.post("/api/reset")
 def reset_timeline():
     replay_reports.clear()
+    store.clear_replay_reports()
     kernel.branches = {"main": []}
     store.conn.execute("DELETE FROM events")
     store.conn.commit()

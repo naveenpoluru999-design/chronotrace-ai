@@ -95,3 +95,12 @@ Measured via `python scripts/benchmark.py` (1,000 sequential events, WSL Ubuntu,
 - Persist `ReplayReport` metadata and branch lineage in SQLite across restarts.
 - Add CLI commands (`chronotrace inspect`, `chronotrace verify`, `chronotrace diff`) for offline trace debugging.
 - Support HMAC key IDs (`kid`) for non-breaking secret rotation.
+
+## Offline CLI (`v0.4.0`)
+
+Inspect SQLite traces, verify SHA-256 / HMAC-SHA256 integrity, and diff branches directly from the terminal:
+
+```bash
+chronotrace --db chronotrace.db inspect
+chronotrace --db chronotrace.db verify
+chronotrace --db chronotrace.db diff main calibrated-replay-v1

@@ -14,13 +14,20 @@ class Store(ABC):
     @abstractmethod
     def load_all(self) -> dict[str, list[dict[str, Any]]]: ...
 
+    def save_replay_report(self, report: dict[str, Any]) -> None: ...
+
+    def load_replay_reports(self) -> dict[str, dict[str, Any]]:
+        return {}
+
+    def clear_replay_reports(self) -> None: ...
+
 
 class SQLiteStore(Store):
     def __init__(self, db_path: str | Path = "chronotrace.db"):
         self.db_path = str(db_path)
         self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("""
+        self.conn.executescript("""
             CREATE TABLE IF NOT EXISTS events (
                 branch TEXT NOT NULL,
                 seq INTEGER NOT NULL,
@@ -37,7 +44,15 @@ class SQLiteStore(Store):
                 record_hash TEXT NOT NULL,
                 diagnostic TEXT DEFAULT '',
                 PRIMARY KEY (branch, seq)
-            )
+            );
+            CREATE TABLE IF NOT EXISTS replay_reports (
+                new_branch TEXT PRIMARY KEY,
+                source_branch TEXT NOT NULL,
+                fork_seq INTEGER NOT NULL,
+                reused INTEGER NOT NULL,
+                reexecuted INTEGER NOT NULL,
+                failed_step TEXT
+            );
         """)
         self.conn.commit()
 
@@ -63,3 +78,20 @@ class SQLiteStore(Store):
         for r in cur.fetchall():
             grouped.setdefault(r["branch"], []).append(dict(r))
         return grouped
+
+    def save_replay_report(self, report: dict[str, Any]) -> None:
+        self.conn.execute(
+            """INSERT OR REPLACE INTO replay_reports VALUES (
+                :new_branch, :source_branch, :fork_seq, :reused, :reexecuted, :failed_step
+            )""",
+            report,
+        )
+        self.conn.commit()
+
+    def load_replay_reports(self) -> dict[str, dict[str, Any]]:
+        cur = self.conn.execute("SELECT * FROM replay_reports")
+        return {r["new_branch"]: dict(r) for r in cur.fetchall()}
+
+    def clear_replay_reports(self) -> None:
+        self.conn.execute("DELETE FROM replay_reports")
+        self.conn.commit()
