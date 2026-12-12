@@ -1,20 +1,35 @@
 import os
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from chronotrace import ChronoTraceKernel, SQLiteStore
-from app.workflows import register_vision_agent_workflow, run_default_failing_trace
+from chronotrace.diff import diff_branches
+from chronotrace.replay import replay
+from app.workflows import run_default_failing_trace
 
 store = SQLiteStore(os.getenv("CHRONOTRACE_DB", "chronotrace.db"))
 kernel = ChronoTraceKernel(store=store)
+replay_reports: Dict[str, Dict[str, Any]] = {}
+
+
+def _state_with_reports() -> Dict[str, Any]:
+    payload = kernel.export_state()
+    for b, info in payload["branches"].items():
+        info["replay_report"] = replay_reports.get(b)
+    return payload
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    register_vision_agent_workflow(kernel)
+    if not os.getenv("CHRONOTRACE_DB"):
+        replay_reports.clear()
+        kernel.branches = {"main": []}
+        store.conn.execute("DELETE FROM events")
+        store.conn.commit()
     if not kernel.branches.get("main"):
         run_default_failing_trace(kernel)
     yield
@@ -37,15 +52,24 @@ def dashboard():
 
 @app.get("/api/timeline")
 def get_timeline():
-    return kernel.export_state()
+    return _state_with_reports()
+
+
+@app.get("/api/diff")
+def get_diff(a: str = Query(...), b: str = Query(...)):
+    try:
+        return diff_branches(kernel, a, b)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/api/fork")
 def fork_timeline(req: ForkRequest):
     try:
-        kernel.fork_and_replay(req.source_branch, req.rewind_to_seq, req.new_branch, req.state_patch)
-        return kernel.export_state()
-    except ValueError as exc:
+        rep = replay(kernel, req.source_branch, req.rewind_to_seq, req.new_branch, req.state_patch)
+        replay_reports[req.new_branch] = asdict(rep)
+        return _state_with_reports()
+    except (ValueError, KeyError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
@@ -53,13 +77,14 @@ def fork_timeline(req: ForkRequest):
 def simulate_tampering():
     if kernel.branches.get("main"):
         kernel.branches["main"][0].state_snapshot["TAMPERED_BY_ATTACKER"] = True
-    return kernel.export_state()
+    return _state_with_reports()
 
 
 @app.post("/api/reset")
 def reset_timeline():
+    replay_reports.clear()
     kernel.branches = {"main": []}
     store.conn.execute("DELETE FROM events")
     store.conn.commit()
     run_default_failing_trace(kernel)
-    return kernel.export_state()
+    return _state_with_reports()

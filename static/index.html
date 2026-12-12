@@ -6,127 +6,42 @@
   <title>ChronoTrace AI | Deterministic Time-Travel Debugger</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #050917;
-      color: #f8fafc;
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      padding: 24px;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      border-bottom: 3px solid #00e5ff;
-      padding-bottom: 16px;
-      margin-bottom: 18px;
-    }
+    body { background: #050917; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 3px solid #00e5ff; padding-bottom: 16px; margin-bottom: 18px; }
     h1 { font-size: 23px; font-weight: 800; }
     h1 span { color: #00e5ff; }
     .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    button, a.link-btn {
-      background: #0e1936;
-      color: #00e5ff;
-      border: 2px solid #00e5ff;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      text-decoration: none;
-    }
+    button, a.link-btn { background: #0e1936; color: #00e5ff; border: 2px solid #00e5ff; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none; }
     button.heal { border-color: #00f59b; color: #00f59b; }
     button.heal:hover { background: #00f59b; color: #050917; }
     button.warn { border-color: #ff4d6d; color: #ff4d6d; }
     button.warn:hover { background: #ff4d6d; color: #ffffff; }
     button.mini { padding: 4px 9px; font-size: 11.5px; margin-top: 8px; }
     button:hover, a.link-btn:hover { background: #00e5ff; color: #050917; }
-    .patch-bar {
-      background: #0c152e;
-      border: 2px solid #1e293b;
-      border-radius: 10px;
-      padding: 12px 16px;
-      margin-bottom: 20px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+    .patch-bar { background: #0c152e; border: 2px solid #1e293b; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .patch-bar label { font-size: 12.5px; font-weight: 700; color: #94a3b8; }
-    .patch-bar input {
-      flex: 1;
-      min-width: 260px;
-      background: #050917;
-      color: #00f59b;
-      border: 1.5px solid #334155;
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-family: monospace;
-      font-size: 13px;
-    }
-    .branches {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
-      gap: 20px;
-    }
-    .branch-card {
-      background: #0c152e;
-      border: 2px solid #1e293b;
-      border-top: 5px solid #00e5ff;
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .branch-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .hash-badge {
-      font-family: monospace;
-      font-size: 12px;
-      background: #060b19;
-      color: #00f59b;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid #00f59b;
-    }
+    .patch-bar input { flex: 1; min-width: 260px; background: #050917; color: #00f59b; border: 1.5px solid #334155; border-radius: 6px; padding: 7px 10px; font-family: monospace; font-size: 13px; }
+    .diff-banner { background: #0c152e; border: 1.5px solid #38bdf8; border-radius: 10px; padding: 10px 14px; margin-bottom: 18px; font-size: 13px; color: #bae6fd; display: none; }
+    .branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 20px; }
+    .branch-card { background: #0c152e; border: 2px solid #1e293b; border-top: 5px solid #00e5ff; border-radius: 12px; padding: 18px; }
+    .branch-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .replay-pill { font-size: 12px; font-family: monospace; background: #071921; color: #38bdf8; border: 1px solid #0284c7; border-radius: 6px; padding: 4px 8px; margin-bottom: 12px; display: inline-block; }
+    .hash-badge { font-family: monospace; font-size: 12px; background: #060b19; color: #00f59b; padding: 4px 8px; border-radius: 6px; border: 1px solid #00f59b; }
     .hash-badge.bad { color: #ff4d6d; border-color: #ff4d6d; }
-    .step {
-      background: #070d20;
-      border-left: 4px solid #00e5ff;
-      border-radius: 8px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
+    .step { background: #070d20; border-left: 4px solid #00e5ff; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
     .step.FAILED { border-left-color: #ff4d6d; background: rgba(255, 77, 109, 0.12); }
-    .step.WARN { border-left-color: #ffb703; background: rgba(255, 183, 3, 0.10); }
-    .step.HEALED { border-left-color: #00f59b; background: rgba(0, 245, 155, 0.10); }
-    .step-top {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 700;
-      font-size: 13px;
-    }
+    .step.DIFF { outline: 2px solid #fbbf24; background: rgba(251, 191, 36, 0.10); }
+    .diff-tag { font-size: 11px; font-family: monospace; background: #451a03; color: #fbbf24; border: 1px solid #f59e0b; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+    .step-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; }
     .diag { font-size: 12.5px; color: #cbd5e1; margin-top: 5px; }
-    pre {
-      margin-top: 8px;
-      background: #040712;
-      color: #7dd3fc;
-      padding: 8px;
-      border-radius: 6px;
-      font-size: 11.5px;
-      overflow-x: auto;
-    }
+    pre { margin-top: 8px; background: #040712; color: #7dd3fc; padding: 8px; border-radius: 6px; font-size: 11.5px; overflow-x: auto; }
   </style>
 </head>
 <body>
   <div class="header">
     <div>
       <h1>ChronoTrace <span>AI</span> — Deterministic Time-Travel Debugger & Causal Replay Engine</h1>
-      <p style="font-size:13px;color:#94a3b8;margin-top:4px;">SHA-256 Event-Sourced State Snapshots · Multi-Point Timeline Forking · Deterministic Replay</p>
+      <p style="font-size:13px;color:#94a3b8;margin-top:4px;">SHA-256 / HMAC Event-Sourced Snapshots · Multi-Point Forking · Selective Step Replay</p>
     </div>
     <div class="actions">
       <button class="heal" onclick="forkAtStep('main', 1)">⏪ Rewind Step 1 & Fork Heal</button>
@@ -135,74 +50,78 @@
       <a class="link-btn" href="/docs" target="_blank">Swagger API ↗</a>
     </div>
   </div>
-
   <div class="patch-bar">
     <label for="patchInput">ACTIVE STATE PATCH (JSON):</label>
     <input id="patchInput" type="text" value='{"sensor_profile": "calibrated-lowlight-lut"}' />
   </div>
-
+  <div class="diff-banner" id="diffBanner"></div>
   <div class="branches" id="branches"></div>
-
   <script>
     let forkCount = 1;
+    let diffByBranch = {};
 
-    function render(data) {
+    async function refreshDiffs(data) {
+      diffByBranch = {};
+      const names = Object.keys(data.branches).filter(n => n !== "main");
+      for (const b of names) {
+        const res = await fetch(`/api/diff?a=main&b=${encodeURIComponent(b)}`);
+        if (res.ok) diffByBranch[b] = await res.json();
+      }
+      const banner = document.getElementById("diffBanner");
+      if (names.length) {
+        const latest = names[names.length - 1];
+        const d = diffByBranch[latest];
+        banner.style.display = "block";
+        banner.textContent = `Diff (main vs ${latest}): differing steps = [${d.differing_seqs.join(", ")}]`;
+      } else {
+        banner.style.display = "none";
+      }
+    }
+
+    async function render(data) {
+      await refreshDiffs(data);
       const container = document.getElementById("branches");
-      container.innerHTML = Object.entries(data.branches).map(([name, info]) => `
+      container.innerHTML = Object.entries(data.branches).map(([name, info]) => {
+        const diffInfo = diffByBranch[name];
+        const diffMap = Object.fromEntries((diffInfo?.steps || []).map(s => [s.seq, s]));
+        const rep = info.replay_report;
+        return `
         <div class="branch-card">
           <div class="branch-header">
             <h2 style="font-size:17px;">Branch: <span style="color:#00e5ff;">${name}</span> <span style="font-size:12px;color:#94a3b8;">(${info.total_latency_ms} ms)</span></h2>
-            <span class="hash-badge ${info.integrity_verified ? '' : 'bad'}">
-              SHA-256 CHAIN: ${info.integrity_verified ? "VERIFIED ✓" : "TAMPER DETECTED ✗"}
-            </span>
+            <span class="hash-badge ${info.integrity_verified ? '' : 'bad'}">CHAIN: ${info.integrity_verified ? "VERIFIED ✓" : "TAMPER DETECTED ✗"}</span>
           </div>
-          ${info.events.map(ev => `
-            <div class="step ${ev.status}">
+          ${rep ? `<div class="replay-pill">Reused: ${rep.reused} step(s) · Re-executed: ${rep.reexecuted} step(s)</div>` : ""}
+          ${info.events.map(ev => {
+            const stDiff = diffMap[ev.seq];
+            const isDiff = stDiff && stDiff.differ;
+            return `
+            <div class="step ${ev.status} ${isDiff ? 'DIFF' : ''}">
               <div class="step-top">
-                <span>#${ev.seq} ·${ev.agent} → ${ev.action} [${ev.status}]</span>
-                <span style="font-family:monospace;color:#94a3b8;">hash:${ev.state_hash} ·${ev.latency_ms}ms</span>
+                <span>#${ev.seq} · ${ev.agent} → ${ev.action} [${ev.status}]${isDiff ? `<span class="diff-tag">DIFF: ${stDiff.changed_fields.join(", ")}</span>` : ""}</span>
+                <span style="font-family:monospace;color:#94a3b8;">hash:${ev.state_hash} · ${ev.latency_ms}ms</span>
               </div>
               <div class="diag">${ev.diagnostic}</div>
-              <pre>State Snapshot: ${JSON.stringify(ev.state_snapshot)}</pre>${ev.seq < info.total_steps ? `<button class="mini heal" onclick="forkAtStep('${name}', ${ev.seq})">⏪ Fork & Replay From Step #${ev.seq}</button>` : ""}
-            </div>
-          `).join("")}
-        </div>
-      `).join("");
+              <pre>State Snapshot: ${JSON.stringify(ev.state_snapshot)}</pre>
+              ${ev.seq < info.total_steps ? `<button class="mini heal" onclick="forkAtStep('${name}', ${ev.seq})">⏪ Fork & Replay From Step #${ev.seq}</button>` : ""}
+            </div>`;
+          }).join("")}
+        </div>`;
+      }).join("");
     }
 
     async function forkAtStep(sourceBranch, seq) {
       let patchObj = {};
-      try {
-        patchObj = JSON.parse(document.getElementById("patchInput").value);
-      } catch (e) {
-        alert("Invalid JSON in State Patch input.");
-        return;
-      }
+      try { patchObj = JSON.parse(document.getElementById("patchInput").value); } catch (e) { alert("Invalid JSON"); return; }
       const branchName = `fork-step${seq}-v${forkCount++}`;
       const res = await fetch("/api/fork", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source_branch: sourceBranch,
-          rewind_to_seq: seq,
-          new_branch: branchName,
-          state_patch: patchObj
-        })
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_branch: sourceBranch, rewind_to_seq: seq, new_branch: branchName, state_patch: patchObj })
       });
       render(await res.json());
     }
-
-    async function tamperTest() {
-      const res = await fetch("/api/tamper-test", { method: "POST" });
-      render(await res.json());
-    }
-
-    async function resetAll() {
-      forkCount = 1;
-      const res = await fetch("/api/reset", { method: "POST" });
-      render(await res.json());
-    }
-
+    async function tamperTest() { render(await (await fetch("/api/tamper-test", { method: "POST" })).json()); }
+    async function resetAll() { forkCount = 1; render(await (await fetch("/api/reset", { method: "POST" })).json()); }
     fetch("/api/timeline").then(r => r.json()).then(render);
   </script>
 </body>
