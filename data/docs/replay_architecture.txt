@@ -1,0 +1,2 @@
+ChronoTrace Replay Architecture:
+Forking at sequence N clones the verified prefix 1..N into a new branch, applies a state patch, and re-executes only steps N+1..end using registered step functions.

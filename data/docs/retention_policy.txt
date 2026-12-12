@@ -1,0 +1,3 @@
+ChronoTrace Retention Policy:
+All production execution traces are stored in SQLite for 90 days.
+Archived traces older than 90 days are exported to signed JSON bundles and purged from active storage.

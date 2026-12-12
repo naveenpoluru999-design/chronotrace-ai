@@ -1,0 +1,3 @@
+ChronoTrace Security Guide:
+Production deployments must set the CHRONOTRACE_KEY environment variable to enable HMAC-SHA256 chain signing.
+Unkeyed mode uses plain SHA-256 and should only be used for local offline debugging.
