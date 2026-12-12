@@ -3,7 +3,7 @@ import os
 import re
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from chronotrace import ChronoTraceKernel, Tracer, traced_step
 
 DOCS_DIR = Path(__file__).resolve().parent.parent / "data" / "docs"
@@ -84,7 +84,7 @@ def validate(draft_answer: str, context: str) -> Dict[str, Any]:
 
 
 @traced_step("format", agent="ResponseFormatterAgent")
-def format_response(validated_answer: str = "", matched_files: List[str] = None, grounded: bool = False) -> Dict[str, Any]:
+def format_response(validated_answer: str = "", matched_files: Optional[List[str]] = None, grounded: bool = False) -> Dict[str, Any]:
     if not grounded or not validated_answer:
         raise ValueError("FormatBlocked: cannot format unvalidated answer")
     sources = ", ".join(matched_files or []) or "none"

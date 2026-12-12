@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from chronotrace import ChronoTraceKernel, Tracer, traced_step
 
 
@@ -16,7 +16,7 @@ def step_vision_infer(sensor_profile: str = "uncalibrated-night-hdr") -> Dict[st
 
 
 @traced_step("causal_fusion", agent="CausalFusionAgent")
-def step_causal_fusion(detections: List[Dict[str, Any]] = None) -> Dict[str, Any]:
+def step_causal_fusion(detections: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     if not detections:
         return {"occupancy_grid_valid": False, "nearest_obstacle_m": None}
     nearest = min(d["dist_m"] for d in detections)
@@ -24,7 +24,7 @@ def step_causal_fusion(detections: List[Dict[str, Any]] = None) -> Dict[str, Any
 
 
 @traced_step("safety_policy", agent="SafetyPolicyAgent")
-def step_safety_policy(nearest_obstacle_m: float = None) -> Dict[str, Any]:
+def step_safety_policy(nearest_obstacle_m: Optional[float] = None) -> Dict[str, Any]:
     if nearest_obstacle_m is None:
         raise ValueError("InvariantViolation: cannot compute stopping distance from None obstacle")
     return {"safety_cleared": True, "target_speed_mps": 1.8 if nearest_obstacle_m < 8.0 else 4.5}

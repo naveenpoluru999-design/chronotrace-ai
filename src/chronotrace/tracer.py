@@ -25,7 +25,7 @@ class Tracer:
         self.branch = branch
         self.agent = agent
         self.state: Dict[str, Any] = dict(initial_state or {})
-        self._token: Optional[contextvars.Token] = None
+        self._token: Optional[contextvars.Token[Any]] = None
         self._call_stack: list[int] = []
 
     def __enter__(self) -> "Tracer":

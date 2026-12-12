@@ -63,7 +63,9 @@ class ChronoTraceKernel:
         }
 
     def _hydrate_from_store(self) -> None:
-        loaded = self.store.load_all() if self.store else {}
+        if not self.store:
+            return
+        loaded = self.store.load_all()
         if not loaded:
             return
         self.branches = {}
