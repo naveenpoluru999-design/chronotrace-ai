@@ -1,6 +1,8 @@
 import copy
 import hashlib
+import hmac
 import json
+import os
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,8 +28,13 @@ class TraceEvent:
 
 
 class ChronoTraceKernel:
-    def __init__(self, store: Optional[Store] = None):
+    def __init__(self, store: Optional[Store] = None, key: Optional[str | bytes] = None):
         self.store = store
+        raw_key = key if key is not None else os.getenv("CHRONOTRACE_KEY")
+        if isinstance(raw_key, str):
+            self.key: Optional[bytes] = raw_key.encode("utf-8") if raw_key else None
+        else:
+            self.key = raw_key if raw_key else None
         self.branches: Dict[str, List[TraceEvent]] = {"main": []}
         self.executors: Dict[str, Callable[[Dict[str, Any], Dict[str, Any]], Dict[str, Any]]] = {}
         if self.store:
@@ -36,10 +43,12 @@ class ChronoTraceKernel:
     def register_step(self, action: str, fn: Callable[[Dict[str, Any], Dict[str, Any]], Dict[str, Any]]) -> None:
         self.executors[action] = fn
 
-    @staticmethod
-    def _compute_hash(prev_hash: str, state: Dict[str, Any], action: str, output: Dict[str, Any]) -> str:
+    def _compute_hash(self, prev_hash: str, state: Dict[str, Any], action: str, output: Dict[str, Any]) -> str:
         canonical = json.dumps({"prev": prev_hash, "state": state, "action": action, "output": output}, sort_keys=True)
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+        payload = canonical.encode("utf-8")
+        if self.key is not None:
+            return hmac.new(self.key, payload, hashlib.sha256).hexdigest()[:16]
+        return hashlib.sha256(payload).hexdigest()[:16]
 
     def _to_row(self, ev: TraceEvent, prev_hash: str) -> Dict[str, Any]:
         return {
@@ -106,7 +115,8 @@ class ChronoTraceKernel:
     def verify_integrity(self, branch: str = "main") -> bool:
         prev_hash = "0000000000000000"
         for ev in self.branches.get(branch, []):
-            if self._compute_hash(prev_hash, ev.state_snapshot, ev.action, ev.output_payload) != ev.state_hash:
+            expected = self._compute_hash(prev_hash, ev.state_snapshot, ev.action, ev.output_payload)
+            if not hmac.compare_digest(expected, ev.state_hash):
                 return False
             prev_hash = ev.state_hash
         return True
