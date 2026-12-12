@@ -1,4 +1,5 @@
 import pytest
+
 from chronotrace.core import ChronoTraceKernel
 from chronotrace.replay import replay
 from chronotrace.tracer import Tracer, traced_step

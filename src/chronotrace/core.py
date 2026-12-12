@@ -3,10 +3,12 @@ import hashlib
 import hmac
 import json
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
+
 from chronotrace.store import Store
 
 
@@ -14,43 +16,43 @@ from chronotrace.store import Store
 class TraceEvent:
     seq: int
     branch: str
-    parent_seq: Optional[int]
+    parent_seq: int | None
     timestamp: str
     agent: str
     action: str
     status: str
     latency_ms: float
-    input_payload: Dict[str, Any]
-    output_payload: Dict[str, Any]
-    state_snapshot: Dict[str, Any]
+    input_payload: dict[str, Any]
+    output_payload: dict[str, Any]
+    state_snapshot: dict[str, Any]
     state_hash: str
     diagnostic: str = ""
 
 
 class ChronoTraceKernel:
-    def __init__(self, store: Optional[Store] = None, key: Optional[str | bytes] = None):
+    def __init__(self, store: Store | None = None, key: str | bytes | None = None):
         self.store = store
         raw_key = key if key is not None else os.getenv("CHRONOTRACE_KEY")
         if isinstance(raw_key, str):
-            self.key: Optional[bytes] = raw_key.encode("utf-8") if raw_key else None
+            self.key: bytes | None = raw_key.encode("utf-8") if raw_key else None
         else:
             self.key = raw_key if raw_key else None
-        self.branches: Dict[str, List[TraceEvent]] = {"main": []}
-        self.executors: Dict[str, Callable[[Dict[str, Any], Dict[str, Any]], Dict[str, Any]]] = {}
+        self.branches: dict[str, list[TraceEvent]] = {"main": []}
+        self.executors: dict[str, Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]] = {}
         if self.store:
             self._hydrate_from_store()
 
-    def register_step(self, action: str, fn: Callable[[Dict[str, Any], Dict[str, Any]], Dict[str, Any]]) -> None:
+    def register_step(self, action: str, fn: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]) -> None:
         self.executors[action] = fn
 
-    def _compute_hash(self, prev_hash: str, state: Dict[str, Any], action: str, output: Dict[str, Any]) -> str:
+    def _compute_hash(self, prev_hash: str, state: dict[str, Any], action: str, output: dict[str, Any]) -> str:
         canonical = json.dumps({"prev": prev_hash, "state": state, "action": action, "output": output}, sort_keys=True)
         payload = canonical.encode("utf-8")
         if self.key is not None:
             return hmac.new(self.key, payload, hashlib.sha256).hexdigest()[:16]
         return hashlib.sha256(payload).hexdigest()[:16]
 
-    def _to_row(self, ev: TraceEvent, prev_hash: str) -> Dict[str, Any]:
+    def _to_row(self, ev: TraceEvent, prev_hash: str) -> dict[str, Any]:
         return {
             "branch": ev.branch, "seq": ev.seq, "parent_seq": ev.parent_seq,
             "timestamp": ev.timestamp, "agent": ev.agent, "action": ev.action,
@@ -94,8 +96,8 @@ class ChronoTraceKernel:
         self.store.replace_branch(branch, rows)
 
     def record(self, branch: str, agent: str, action: str, status: str, latency_ms: float,
-               input_payload: Dict[str, Any], output_payload: Dict[str, Any],
-               new_state: Dict[str, Any], diagnostic: str = "", parent_seq: Optional[int] = None) -> TraceEvent:
+               input_payload: dict[str, Any], output_payload: dict[str, Any],
+               new_state: dict[str, Any], diagnostic: str = "", parent_seq: int | None = None) -> TraceEvent:
         timeline = self.branches.setdefault(branch, [])
         seq = len(timeline) + 1
         prev_hash = timeline[-1].state_hash if timeline else "0000000000000000"
@@ -124,7 +126,7 @@ class ChronoTraceKernel:
         return True
 
     def fork_and_replay(self, source_branch: str, rewind_to_seq: int,
-                        new_branch: str, state_patch: Dict[str, Any]) -> List[TraceEvent]:
+                        new_branch: str, state_patch: dict[str, Any]) -> list[TraceEvent]:
         source_events = self.branches.get(source_branch)
         if not source_events or rewind_to_seq < 1 or rewind_to_seq > len(source_events):
             raise ValueError(f"Invalid rewind sequence {rewind_to_seq} on branch '{source_branch}'")
@@ -156,7 +158,7 @@ class ChronoTraceKernel:
         self._persist_branch(branch)
         return branch
 
-    def export_state(self) -> Dict[str, Any]:
+    def export_state(self) -> dict[str, Any]:
         return {
             "branches": {
                 b: {

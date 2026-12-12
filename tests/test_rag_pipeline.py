@@ -1,5 +1,6 @@
 import io
 import json
+
 from app.rag_pipeline import run_failing_rag_trace
 from chronotrace import ChronoTraceKernel, SQLiteStore
 from chronotrace.replay import replay

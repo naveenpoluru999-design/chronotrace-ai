@@ -3,7 +3,7 @@ import copy
 import inspect
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any
 
 from chronotrace.core import ChronoTraceKernel
 from chronotrace.tracer import STEP_REGISTRY
@@ -16,10 +16,10 @@ class ReplayReport:
     fork_seq: int
     reused: int
     reexecuted: int
-    failed_step: Optional[str] = None
+    failed_step: str | None = None
 
 
-def _resolve_kwargs(fn, recorded: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
+def _resolve_kwargs(fn, recorded: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     """A parameter comes from the live replay state if present there, else from the recording."""
     kwargs = {k: copy.deepcopy(state[k]) if k in state else v for k, v in recorded.items()}
     if "state" in inspect.signature(fn).parameters:
@@ -28,7 +28,7 @@ def _resolve_kwargs(fn, recorded: Dict[str, Any], state: Dict[str, Any]) -> Dict
 
 
 def replay(kernel: ChronoTraceKernel, source_branch: str, fork_seq: int,
-           new_branch: str, state_patch: Optional[Dict[str, Any]] = None) -> ReplayReport:
+           new_branch: str, state_patch: dict[str, Any] | None = None) -> ReplayReport:
     source = kernel.branches.get(source_branch)
     if not source or not 1 <= fork_seq <= len(source):
         raise ValueError(f"Invalid fork step {fork_seq} on branch '{source_branch}'")

@@ -1,6 +1,7 @@
 import tempfile
 import time
 from pathlib import Path
+
 from chronotrace import ChronoTraceKernel, SQLiteStore, Tracer, traced_step
 
 

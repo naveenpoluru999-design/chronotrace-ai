@@ -3,7 +3,8 @@ import os
 import re
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from chronotrace import ChronoTraceKernel, Tracer, traced_step
 
 DOCS_DIR = Path(__file__).resolve().parent.parent / "data" / "docs"
@@ -31,12 +32,12 @@ def _call_llm(prompt: str, context: str) -> str:
 
 
 @traced_step("retrieve", agent="RetrieverAgent")
-def retrieve(question: str, search_query: str = "", docs_dir: str = "") -> Dict[str, Any]:
+def retrieve(question: str, search_query: str = "", docs_dir: str = "") -> dict[str, Any]:
     base = Path(docs_dir) if docs_dir else DOCS_DIR
     effective_query = search_query if search_query else question
     terms = {t for t in re.findall(r"[a-z0-9]+", effective_query.lower()) if len(t) > 2}
-    hits: List[str] = []
-    matched_files: List[str] = []
+    hits: list[str] = []
+    matched_files: list[str] = []
     for path in sorted(base.glob("*.txt")):
         text = path.read_text(encoding="utf-8")
         if terms & set(re.findall(r"[a-z0-9]+", text.lower())):
@@ -54,7 +55,7 @@ def retrieve(question: str, search_query: str = "", docs_dir: str = "") -> Dict[
 
 
 @traced_step("answer", agent="LLMAnswerAgent")
-def answer(question: str, context: str) -> Dict[str, Any]:
+def answer(question: str, context: str) -> dict[str, Any]:
     prompt = f"Answer strictly from context.\nContext:\n{context}\nQuestion: {question}"
     draft = _call_llm(prompt, context)
     return {
@@ -65,7 +66,7 @@ def answer(question: str, context: str) -> Dict[str, Any]:
 
 
 @traced_step("validate", agent="GroundingValidatorAgent")
-def validate(draft_answer: str, context: str) -> Dict[str, Any]:
+def validate(draft_answer: str, context: str) -> dict[str, Any]:
     prompt = f"Verify grounding of '{draft_answer}' against context ({len(context)} chars)"
     if not context.strip():
         raise ValueError("GroundingError: retrieved context is empty; refusing ungrounded answer")
@@ -84,7 +85,9 @@ def validate(draft_answer: str, context: str) -> Dict[str, Any]:
 
 
 @traced_step("format", agent="ResponseFormatterAgent")
-def format_response(validated_answer: str = "", matched_files: Optional[List[str]] = None, grounded: bool = False) -> Dict[str, Any]:
+def format_response(
+    validated_answer: str = "", matched_files: list[str] | None = None, grounded: bool = False
+) -> dict[str, Any]:
     if not grounded or not validated_answer:
         raise ValueError("FormatBlocked: cannot format unvalidated answer")
     sources = ", ".join(matched_files or []) or "none"

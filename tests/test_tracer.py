@@ -1,4 +1,5 @@
 import pytest
+
 from chronotrace import ChronoTraceKernel, SQLiteStore, Tracer, traced_step
 
 

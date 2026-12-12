@@ -2,21 +2,23 @@ import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+
+from app.workflows import run_default_failing_trace
 from chronotrace import ChronoTraceKernel, SQLiteStore
 from chronotrace.diff import diff_branches
 from chronotrace.replay import replay
-from app.workflows import run_default_failing_trace
 
 store = SQLiteStore(os.getenv("CHRONOTRACE_DB", "chronotrace.db"))
 kernel = ChronoTraceKernel(store=store)
-replay_reports: Dict[str, Dict[str, Any]] = {}
+replay_reports: dict[str, dict[str, Any]] = {}
 
 
-def _state_with_reports() -> Dict[str, Any]:
+def _state_with_reports() -> dict[str, Any]:
     payload = kernel.export_state()
     for b, info in payload["branches"].items():
         info["replay_report"] = replay_reports.get(b)
@@ -24,7 +26,7 @@ def _state_with_reports() -> Dict[str, Any]:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     if not os.getenv("CHRONOTRACE_DB"):
         replay_reports.clear()
         kernel.branches = {"main": []}
@@ -35,14 +37,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ChronoTrace AI", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="ChronoTrace AI", version="0.3.0", lifespan=lifespan)
 
 
 class ForkRequest(BaseModel):
     source_branch: str = Field(default="main")
     rewind_to_seq: int = Field(default=1, ge=1)
     new_branch: str = Field(default="calibrated-replay-v1")
-    state_patch: Dict[str, Any] = Field(default_factory=lambda: {"sensor_profile": "calibrated-lowlight-lut"})
+    state_patch: dict[str, Any] = Field(default_factory=lambda: {"sensor_profile": "calibrated-lowlight-lut"})
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -60,7 +62,7 @@ def get_diff(a: str = Query(...), b: str = Query(...)):
     try:
         return diff_branches(kernel, a, b)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/fork")
@@ -70,7 +72,7 @@ def fork_timeline(req: ForkRequest):
         replay_reports[req.new_branch] = asdict(rep)
         return _state_with_reports()
     except (ValueError, KeyError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/tamper-test")
