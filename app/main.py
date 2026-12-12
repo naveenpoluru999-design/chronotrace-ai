@@ -1,28 +1,26 @@
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from chronotrace import ChronoTraceKernel
+from chronotrace import ChronoTraceKernel, SQLiteStore
 from app.workflows import register_vision_agent_workflow, run_default_failing_trace
 
-kernel = ChronoTraceKernel()
+store = SQLiteStore(os.getenv("CHRONOTRACE_DB", "chronotrace.db"))
+kernel = ChronoTraceKernel(store=store)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     register_vision_agent_workflow(kernel)
-    run_default_failing_trace(kernel)
+    if not kernel.branches.get("main"):
+        run_default_failing_trace(kernel)
     yield
 
 
-app = FastAPI(
-    title="ChronoTrace AI — Deterministic Time-Travel Debugger & Causal Replay Engine",
-    description="SHA-256 event-sourced state snapshots, timeline forking, tamper verification, and deterministic multi-agent replay.",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="ChronoTrace AI", version="1.0.0", lifespan=lifespan)
 
 
 class ForkRequest(BaseModel):
@@ -45,12 +43,7 @@ def get_timeline():
 @app.post("/api/fork")
 def fork_timeline(req: ForkRequest):
     try:
-        kernel.fork_and_replay(
-            source_branch=req.source_branch,
-            rewind_to_seq=req.rewind_to_seq,
-            new_branch=req.new_branch,
-            state_patch=req.state_patch,
-        )
+        kernel.fork_and_replay(req.source_branch, req.rewind_to_seq, req.new_branch, req.state_patch)
         return kernel.export_state()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -58,7 +51,6 @@ def fork_timeline(req: ForkRequest):
 
 @app.post("/api/tamper-test")
 def simulate_tampering():
-    """Mutates historical state without updating SHA-256 chain to prove tamper detection."""
     if kernel.branches.get("main"):
         kernel.branches["main"][0].state_snapshot["TAMPERED_BY_ATTACKER"] = True
     return kernel.export_state()
@@ -66,5 +58,8 @@ def simulate_tampering():
 
 @app.post("/api/reset")
 def reset_timeline():
+    kernel.branches = {"main": []}
+    store.conn.execute("DELETE FROM events")
+    store.conn.commit()
     run_default_failing_trace(kernel)
     return kernel.export_state()
