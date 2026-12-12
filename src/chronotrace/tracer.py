@@ -8,6 +8,9 @@ from chronotrace.core import ChronoTraceKernel
 _active_tracer: contextvars.ContextVar[Optional["Tracer"]] = contextvars.ContextVar("_active_tracer", default=None)
 
 
+STEP_REGISTRY: Dict[str, Callable[..., Any]] = {}
+
+
 class Tracer:
     """Context manager routing @traced_step calls into a ChronoTraceKernel."""
 
@@ -49,6 +52,7 @@ def traced_step(name: str, agent: Optional[str] = None) -> Callable[[Callable[..
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         sig = inspect.signature(fn)
         takes_state = "state" in sig.parameters
+        STEP_REGISTRY[name] = fn
 
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
