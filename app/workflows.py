@@ -1,6 +1,6 @@
 import copy
 from typing import Any, Dict
-from app.kernel import ChronoTraceKernel
+from chronotrace import ChronoTraceKernel
 
 
 def register_vision_agent_workflow(kernel: ChronoTraceKernel) -> None:

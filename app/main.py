@@ -4,7 +4,7 @@ from typing import Any, Dict
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from app.kernel import ChronoTraceKernel
+from chronotrace import ChronoTraceKernel
 from app.workflows import register_vision_agent_workflow, run_default_failing_trace
 
 kernel = ChronoTraceKernel()
